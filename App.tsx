@@ -165,7 +165,9 @@ const App: React.FC = () => {
   const [inputText, setInputText] = useState<string>("");
   const [inputStyle, setInputStyle] = useState<string>("");
   const [typographyPrompt, setTypographyPrompt] = useState<string>("");
-  const [referenceImage, setReferenceImage] = useState<string | null>(null);
+  const [personImages, setPersonImages] = useState<string[]>([]);
+  const [fontImages, setFontImages] = useState<string[]>([]);
+  const [enhancePrompt, setEnhancePrompt] = useState<string>("");
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
   const [useSearch, setUseSearch] = useState<boolean>(false);
   const [useThinking, setUseThinking] = useState<boolean>(false);
@@ -179,7 +181,8 @@ const App: React.FC = () => {
   const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'ai', text: string }[]>([]);
   const [chatInput, setChatInput] = useState<string>("");
   const [isChatLoading, setIsChatLoading] = useState<boolean>(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const personInputRef = useRef<HTMLInputElement>(null);
+  const fontInputRef = useRef<HTMLInputElement>(null);
 
   const handleChat = async (e: React.FormEvent) => {
     console.log("handleChat called");
@@ -284,20 +287,21 @@ const App: React.FC = () => {
     setImageSrc(null);
     
     const styleToUse = inputStyle.trim() || getRandomStyle();
-    setStatusMessage(`Designing "${inputText}"...`);
+    setStatusMessage(`Producing Visuals for "${inputText}"...`);
 
     try {
       const { data: b64Image, mimeType } = await generateTextImage({
         text: inputText, 
         style: styleToUse,
         typographyPrompt: typographyPrompt,
-        referenceImage: referenceImage || undefined,
+        personImages: personImages,
+        fontImages: fontImages,
         aspectRatio: aspectRatio
       });
 
       setImageSrc(`data:${mimeType};base64,${b64Image}`);
       setState(AppState.IMAGE_GENERATED);
-      setStatusMessage("Image generated.");
+      setStatusMessage("Visuals generated.");
 
     } catch (err: any) {
       console.error(err);
@@ -322,7 +326,7 @@ const App: React.FC = () => {
       const mimeType = imageSrc.split(';')[0].split(':')[1];
       const b64Image = imageSrc.split(',')[1];
       
-      const videoUrl = await generateTextVideo(inputText, b64Image, mimeType, styleToUse);
+      const videoUrl = await generateTextVideo(inputText, b64Image, mimeType, styleToUse, enhancePrompt, aspectRatio);
       setVideoSrc(videoUrl);
       setState(AppState.PLAYING);
       setStatusMessage("Done.");
@@ -338,13 +342,16 @@ const App: React.FC = () => {
     setVideoSrc(null);
     setImageSrc(null);
     setIsGifGenerating(false);
+    setPersonImages([]);
+    setFontImages([]);
+    setEnhancePrompt("");
   };
 
   const handleDownload = () => {
     if (videoSrc) {
       const a = document.createElement('a');
       a.href = videoSrc;
-      a.download = `typemotion-${Date.now()}.mp4`;
+      a.download = `mv-visual-${Date.now()}.mp4`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -359,7 +366,7 @@ const App: React.FC = () => {
       const gifUrl = URL.createObjectURL(gifBlob);
       const a = document.createElement('a');
       a.href = gifUrl;
-      a.download = `typemotion-${Date.now()}.gif`;
+      a.download = `mv-visual-${Date.now()}.gif`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -404,7 +411,7 @@ const App: React.FC = () => {
                     <div className="absolute inset-0 border-4 border-stone-200 dark:border-zinc-800 rounded-full"></div>
                     <div className="absolute inset-0 border-4 border-stone-900 dark:border-stone-100 rounded-full border-t-transparent animate-spin"></div>
                  </div>
-                 <p className="text-stone-400 dark:text-stone-500 font-medium animate-pulse text-sm">Designing Typography...</p>
+                 <p className="text-stone-400 dark:text-stone-500 font-medium animate-pulse text-sm">Designing 3D/4D Visuals...</p>
               </div>
             )}
             {imageSrc && !videoSrc && <img src={imageSrc} alt="Text Visualized" className="w-full h-full object-cover animate-in fade-in duration-1000" />}
@@ -462,7 +469,7 @@ const App: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
                   <label className="text-xs font-bold text-stone-400 dark:text-zinc-500 uppercase tracking-wider flex items-center gap-2">
-                    <Wand2 size={14} /> Art Direction
+                    <Wand2 size={14} /> Visual Style
                   </label>
                   <button type="button" onClick={async () => {
                     setIsSuggestingStyle(true);
@@ -473,15 +480,21 @@ const App: React.FC = () => {
                       {isSuggestingStyle ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />} {isSuggestingStyle ? 'Thinking...' : 'Suggest'}
                   </button>
                 </div>
-                <textarea value={inputStyle} onChange={(e) => setInputStyle(e.target.value)} placeholder="e.g. 'Made of clouds in a blue sky'..." className="w-full bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-100 transition-all placeholder-stone-300 dark:placeholder-zinc-700 text-stone-900 dark:text-white resize-none h-24" />
+                <textarea value={inputStyle} onChange={(e) => setInputStyle(e.target.value)} placeholder="e.g. 'Surreal 3D environment with liquid gold textures'..." className="w-full bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-100 transition-all placeholder-stone-300 dark:placeholder-zinc-700 text-stone-900 dark:text-white resize-none h-24" />
               </div>
             </div>
             <div className="space-y-5">
               <div className="space-y-2">
                 <label className="text-xs font-bold text-stone-400 dark:text-zinc-500 uppercase tracking-wider flex items-center gap-2">
-                  <Paintbrush size={14} /> Typography & Settings
+                  <Paintbrush size={14} /> 3D/4D Text Design
                 </label>
-                <textarea value={typographyPrompt} onChange={(e) => setTypographyPrompt(e.target.value)} placeholder="Font style..." className="w-full bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-100 transition-all placeholder-stone-300 dark:placeholder-zinc-700 text-stone-900 dark:text-white resize-none h-20" />
+                <textarea value={typographyPrompt} onChange={(e) => setTypographyPrompt(e.target.value)} placeholder="Describe the font, material and 3D depth..." className="w-full bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-100 transition-all placeholder-stone-300 dark:placeholder-zinc-700 text-stone-900 dark:text-white resize-none h-20" />
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-stone-400 dark:text-zinc-500 uppercase tracking-wider flex items-center gap-2">
+                    <Clapperboard size={14} /> Enhance Animation Prompt
+                  </label>
+                  <textarea value={enhancePrompt} onChange={(e) => setEnhancePrompt(e.target.value)} placeholder="Additional motion instructions (e.g., camera zoom, particles)..." className="w-full bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-100 transition-all placeholder-stone-300 dark:placeholder-zinc-700 text-stone-900 dark:text-white resize-none h-20" />
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   <select value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)} className="bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs">
                     {['1:1', '2:3', '3:2', '3:4', '4:3', '9:16', '16:9', '21:9'].map(ar => <option key={ar} value={ar}>{ar}</option>)}
@@ -497,42 +510,90 @@ const App: React.FC = () => {
                   <label className="flex items-center gap-1"><input type="checkbox" checked={useThinking} onChange={(e) => setUseThinking(e.target.checked)} /> Thinking</label>
                 </div>
               </div>
+
+              {/* Person References */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-stone-400 dark:text-zinc-500 uppercase tracking-wider flex items-center gap-2">
-                  <ImageIcon size={14} /> Ref Image
+                  <ImageIcon size={14} /> Artist References (Person)
                 </label>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap gap-2">
+                   <button
+                    type="button"
+                    onClick={() => personInputRef.current?.click()}
+                    className="flex-1 border border-dashed border-stone-300 dark:border-zinc-700 rounded-xl h-10 flex items-center justify-center gap-2 text-stone-500 dark:text-zinc-400 hover:bg-stone-50 dark:hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-100 cursor-pointer text-xs transition-all"
+                    aria-label="Upload artist images"
+                   >
+                    <Upload size={14} /> Upload Person
+                  </button>
+                  <input
+                    type="file"
+                    ref={personInputRef}
+                    multiple
+                    onChange={async (e) => {
+                      const files = Array.from(e.target.files || []);
+                      const b64s = await Promise.all(files.map(fileToBase64));
+                      setPersonImages(prev => [...prev, ...b64s]);
+                    }}
+                    accept="image/*"
+                    className="sr-only"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    {personImages.map((img, idx) => (
+                      <div key={idx} className="h-10 w-10 relative rounded overflow-hidden border border-stone-200 dark:border-zinc-700 group">
+                         <img src={img} alt={`Artist ref ${idx}`} className="w-full h-full object-cover" />
+                         <button
+                          type="button"
+                          onClick={() => setPersonImages(prev => prev.filter((_, i) => i !== idx))}
+                          className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                         >
+                          <X size={12} className="text-white" />
+                         </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Font References */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-stone-400 dark:text-zinc-500 uppercase tracking-wider flex items-center gap-2">
+                  <FileType size={14} /> Font/Style References
+                </label>
+                <div className="flex flex-wrap gap-2">
                    <button 
                     type="button"
-                    onClick={() => fileInputRef.current?.click()} 
+                    onClick={() => fontInputRef.current?.click()}
                     className="flex-1 border border-dashed border-stone-300 dark:border-zinc-700 rounded-xl h-10 flex items-center justify-center gap-2 text-stone-500 dark:text-zinc-400 hover:bg-stone-50 dark:hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-stone-900 dark:focus:ring-stone-100 cursor-pointer text-xs transition-all"
-                    aria-label="Upload reference image"
+                    aria-label="Upload font images"
                    >
-                    <Upload size={14} /> Upload
+                    <Upload size={14} /> Upload Font
                   </button>
                   <input 
                     type="file" 
-                    ref={fileInputRef} 
+                    ref={fontInputRef}
+                    multiple
                     onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (file) setReferenceImage(await fileToBase64(file));
+                      const files = Array.from(e.target.files || []);
+                      const b64s = await Promise.all(files.map(fileToBase64));
+                      setFontImages(prev => [...prev, ...b64s]);
                     }} 
                     accept="image/*" 
                     className="sr-only" 
                   />
-                   {referenceImage && (
-                    <div className="h-10 w-10 relative rounded overflow-hidden border border-stone-200 dark:border-zinc-700 group">
-                       <img src={referenceImage} alt="Reference thumbnail" className="w-full h-full object-cover" />
-                       <button 
-                        type="button" 
-                        onClick={() => setReferenceImage(null)} 
-                        className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
-                        aria-label="Remove reference image"
-                       >
-                        <X size={12} className="text-white" />
-                       </button>
-                    </div>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {fontImages.map((img, idx) => (
+                      <div key={idx} className="h-10 w-10 relative rounded overflow-hidden border border-stone-200 dark:border-zinc-700 group">
+                         <img src={img} alt={`Font ref ${idx}`} className="w-full h-full object-cover" />
+                         <button
+                          type="button"
+                          onClick={() => setFontImages(prev => prev.filter((_, i) => i !== idx))}
+                          className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                         >
+                          <X size={12} className="text-white" />
+                         </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
                 <p className="text-[10px] leading-relaxed text-stone-400 dark:text-zinc-500 mt-3 border-t border-stone-100 dark:border-zinc-900 pt-3">
                   By using this feature, you confirm that you have the necessary rights to any content that you upload. Do not generate content that infringes on others’ intellectual property or privacy rights. Your use of this generative AI service is subject to our <a href="https://policies.google.com/terms/generative-ai/use-policy" target="_blank" rel="noopener noreferrer" className="underline hover:text-stone-600 dark:hover:text-stone-300">Prohibited Use Policy</a>.
@@ -565,12 +626,12 @@ const App: React.FC = () => {
                 <div className="space-y-4 lg:space-y-6">
                   <div className="font-bold text-xl tracking-tight text-stone-900 dark:text-white flex items-center justify-center lg:justify-start gap-2">
                       <div className="w-8 h-8 bg-stone-900 dark:bg-white rounded-lg flex items-center justify-center">
-                        <span className="text-white dark:text-stone-900 text-xs font-serif italic">T</span>
+                        <span className="text-white dark:text-stone-900 text-xs font-serif italic">MV</span>
                       </div>
-                      TypeMotion
+                      Music Video Producer
                   </div>
-                  <h1 className="text-4xl lg:text-5xl font-bold text-stone-900 dark:text-white tracking-tight leading-tight">Cinematic Motion <br/> <span className="text-stone-400 dark:text-zinc-600">Typography</span></h1>
-                  <p className="text-lg text-stone-500 dark:text-stone-400 leading-relaxed max-w-md mx-auto lg:mx-0">Create stunning 3D text animations using generative AI. Turn simple words into cinematic masterpieces.</p>
+                  <h1 className="text-4xl lg:text-5xl font-bold text-stone-900 dark:text-white tracking-tight leading-tight">3D & 4D Visuals <br/> <span className="text-stone-400 dark:text-zinc-600">for Music Videos</span></h1>
+                  <p className="text-lg text-stone-500 dark:text-stone-400 leading-relaxed max-w-md mx-auto lg:mx-0">Generate cinematic 3D/4D text integrated with artists. Transform your references into professional first-frame visuals and animations.</p>
                </div>
                <div className="pt-8 flex flex-col items-center lg:items-start">
                   <button onClick={handleMainCta} className="group px-8 py-4 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-lg font-bold rounded-xl hover:bg-stone-800 dark:hover:bg-white transition-all shadow-xl shadow-stone-900/20 dark:shadow-white/10 active:scale-95 flex items-center gap-3">
