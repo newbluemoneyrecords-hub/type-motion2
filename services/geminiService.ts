@@ -111,42 +111,56 @@ interface TextImageOptions {
   text: string;
   style: string;
   typographyPrompt?: string;
-  referenceImage?: string; // Full Data URL
+  personImages?: string[]; // Array of Data URLs
+  fontImages?: string[]; // Array of Data URLs
   aspectRatio?: string;
 }
 
-export const generateTextImage = async ({ text, style, typographyPrompt, referenceImage, aspectRatio = "16:9" }: TextImageOptions): Promise<{ data: string, mimeType: string }> => {
+export const generateTextImage = async ({ text, style, typographyPrompt, personImages = [], fontImages = [], aspectRatio = "16:9" }: TextImageOptions): Promise<{ data: string, mimeType: string }> => {
   const ai = getAI();
   const parts: any[] = [];
   
   const typoInstruction = typographyPrompt && typographyPrompt.trim().length > 0 
     ? typographyPrompt 
-    : "High-quality, creative typography that perfectly matches the visual environment. Legible and artistic.";
+    : "3D/4D cinematic typography, bold and artistic, integrated into the environment.";
 
-  if (referenceImage) {
-    const [mimeTypePart, data] = referenceImage.split(';base64,');
+  // Add person references
+  personImages.forEach((img, idx) => {
+    const [mimeTypePart, data] = img.split(';base64,');
     parts.push({
       inlineData: {
         data: data,
         mimeType: mimeTypePart.replace('data:', '')
       }
     });
-    
-    parts.push({ 
-      text: `Analyze the visual style, color palette, lighting, and textures of this reference image. 
-      Create a NEW high-resolution cinematic image featuring the text "${text}" written in the center. 
-      Typography Instruction: ${typoInstruction}.
-      The text should look like it perfectly belongs in the world of the reference image.
-      Additional style instructions: ${style}.` 
+  });
+
+  // Add font references
+  fontImages.forEach((img, idx) => {
+    const [mimeTypePart, data] = img.split(';base64,');
+    parts.push({
+      inlineData: {
+        data: data,
+        mimeType: mimeTypePart.replace('data:', '')
+      }
     });
-  } else {
-    parts.push({ 
-      text: `A hyper-realistic, cinematic, high-resolution image featuring the text "${text}". 
-      Typography Instruction: ${typoInstruction}. 
-      Visual Style: ${style}. 
-      The typography must be legible, artistic, and centered. Lighting should be dramatic and atmospheric. 8k resolution, detailed texture.` 
-    });
+  });
+
+  let prompt = `Create a high-resolution cinematic music video visual (first frame) featuring the text "${text}".\n`;
+  prompt += `Visual Style: ${style}.\n`;
+  prompt += `Typography/Text Instruction: ${typoInstruction}. The text should be 3D or 4D, looking extremely professional and cinematic.\n`;
+
+  if (personImages.length > 0) {
+    prompt += `Incorporate the likeness, style, and persona of the person(s) shown in the first ${personImages.length} reference images. The person should be naturally integrated with the 3D text.\n`;
   }
+
+  if (fontImages.length > 0) {
+    prompt += `Use the typography style, materials, and aesthetic from the last ${fontImages.length} reference images for the text "${text}".\n`;
+  }
+
+  prompt += `The final image must be a cohesive, hyper-realistic masterpiece suitable for a high-budget music video. Dramatic lighting, atmospheric effects, 8k resolution.`;
+
+  parts.push({ text: prompt });
 
   try {
     const response = await ai.models.generateContent({
@@ -212,7 +226,7 @@ const fetchVideoBlob = async (uri: string) => {
   }
 };
 
-export const generateTextVideo = async (text: string, imageBase64: string, imageMimeType: string, promptStyle: string): Promise<string> => {
+export const generateTextVideo = async (text: string, imageBase64: string, imageMimeType: string, promptStyle: string, enhancePrompt: string = "", aspectRatio: string = "16:9"): Promise<string> => {
   const ai = getAI();
   
   if (!imageBase64) throw new Error("Image generation failed, cannot generate video.");
@@ -223,7 +237,8 @@ export const generateTextVideo = async (text: string, imageBase64: string, image
   for (let i = 0; i <= maxRevealRetries; i++) {
     try {
       const startImage = createBlankImage(1280, 720);
-      const revealPrompt = `Cinematic transition. The text "${text}" gradually forms and materializes from darkness. ${promptStyle}. High quality, 8k, smooth motion.`;
+      const motionInstructions = enhancePrompt.trim() ? ` Motion details: ${enhancePrompt}` : "";
+      const revealPrompt = `Cinematic music video transition. The 3D text "${text}" and artist gradually materialize and animate into the scene.${motionInstructions} ${promptStyle}. High quality, 8k, professional camera work, smooth motion.`;
       
       let operation = await ai.models.generateVideos({
         model: 'veo-3.1-fast-generate-preview',
@@ -235,7 +250,7 @@ export const generateTextVideo = async (text: string, imageBase64: string, image
         config: {
           numberOfVideos: 1,
           resolution: '720p',
-          aspectRatio: '16:9',
+          aspectRatio: aspectRatio as any,
           lastFrame: {
             imageBytes: cleanImageBase64,
             mimeType: imageMimeType
